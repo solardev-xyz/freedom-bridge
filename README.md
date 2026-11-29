@@ -75,11 +75,12 @@ drives this page in Chromium with a fake `window.ethereum` as the
 
 ## Deployment
 
-Deployed as a Swarm site behind an ENS name (interim origin:
-`freedom.florianglatz.eth.limo`; production hostname TBD). Re-upload
-all three files whenever any of them changes — freedom desktop's QR
+The live page is **https://bridge.freedom.baby**: freedom desktop's QR
 points at this origin (`BRIDGE_ORIGIN` in freedom-browser's
-`src/renderer/lib/wallet/remote-session.js`).
+`src/renderer/lib/wallet/remote-session.js`). Redeploy all three files
+there whenever any of them changes. (An interim origin,
+`freedom.florianglatz.eth.limo`, served earlier versions; it is not
+what the QR opens.)
 
 Extracted from `freedom-browser` (branch `feature/openlv`, PR #159),
 where the page originally lived under `bridge/`.
