@@ -31,6 +31,24 @@ const ALLOWED_METHODS = new Set([
   'wallet_addEthereumChain',
 ]);
 
+// The requests that finish what Freedom asked for, and what the page says
+// once Freedom has the answer. The chain switch and the chain id only lead
+// up to one of them.
+const FINISHED = new Map([
+  ['eth_requestAccounts', 'Connected'],
+  ['eth_accounts', 'Connected'],
+  ['personal_sign', 'Signed'],
+  ['eth_signTypedData_v4', 'Signed'],
+  ['eth_sendTransaction', 'Sent'],
+]);
+
+// Freedom ends the session once it has the answer it asked for: each
+// request runs in a session of its own. So the session ending after the
+// wallet approved such a request is the normal end, not a failure.
+// `finished` is that request's method, cleared by any later request.
+let finished = null;
+let wasConnected = false;
+
 const el = (id) => document.getElementById(id);
 
 function setStatus(text, state) {
@@ -77,6 +95,7 @@ async function handleRequest(payload) {
     return { error: { code: -32601, message: 'Method not supported by this bridge' } };
   }
 
+  finished = null;
   setStatus(`Confirm in your wallet: ${method}`, null);
   try {
     if (NEEDS_CONNECTION.has(method)) {
@@ -87,6 +106,7 @@ async function handleRequest(payload) {
       walletConnected = true;
     }
     logRequest(method, 'approved');
+    if (FINISHED.has(method)) finished = method;
     return { result };
   } catch (err) {
     logRequest(method, 'rejected');
@@ -94,6 +114,20 @@ async function handleRequest(payload) {
   } finally {
     setStatus('Waiting for the next request…', 'done');
   }
+}
+
+/**
+ * What the page says once the session has ended: done, after the wallet
+ * approved what Freedom asked for; otherwise how to try again.
+ */
+function endedStatus() {
+  if (finished) {
+    return [`${FINISHED.get(finished)}. You can go back to Freedom on your computer.`, 'done'];
+  }
+  if (wasConnected) {
+    return ['Freedom closed the connection. To try again, scan a new QR code in Freedom.', 'failed'];
+  }
+  return ["Couldn't connect to Freedom. Scan a new QR code in Freedom to try again.", 'failed'];
 }
 
 async function main() {
@@ -152,11 +186,12 @@ async function main() {
     // deadline, or close().
     session.status.subscribe((status) => {
       if (status === SessionStatus.CONNECTED) {
+        wasConnected = true;
         setStatus('Connected — approve requests in your wallet.', 'done');
       } else if (status === SessionStatus.DISCONNECTED) {
         const reason = session.error.get();
         if (reason) console.warn('[Bridge] session disconnected:', reason);
-        setStatus('Disconnected. Scan a new QR code in Freedom browser to reconnect.', 'failed');
+        setStatus(...endedStatus());
       }
     });
 
